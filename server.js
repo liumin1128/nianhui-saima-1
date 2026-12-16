@@ -11,6 +11,8 @@ import QRCode from 'qrcode';
 import { Game } from './game.js';
 
 export const DEFAULT_HOST_PASSCODE = 'saima2026';
+const PLAYER_STATE_EVERY_TICKS = 3;
+const MAX_BUFFERED_BYTES = 8192;
 
 export function getPublicUrls({ publicUrl, scheme = 'http', port } = {}) {
   const base = (publicUrl || `${scheme}://localhost:${port}`).replace(/\/$/, '');
@@ -20,19 +22,41 @@ export function getPublicUrls({ publicUrl, scheme = 'http', port } = {}) {
   };
 }
 
-export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, tls } = {}) {
+export function compactPlayerState(state) {
+  return {
+    p: state.phase,
+    r: Number(state.remaining.toFixed(2)),
+    c: Number(state.countdown.toFixed(2)),
+    d: state.demo,
+    n: state.round,
+    o: state.online,
+    h: state.horses.map(horse => [
+      Number(horse.distance.toFixed(2)),
+      Number(horse.energy.toFixed(1)),
+      horse.supporters,
+    ]),
+    k: state.ranking,
+  };
+}
+
+function matchesSecret(value, expected) {
+  if (typeof value !== 'string') return false;
+  const actual = Buffer.from(value);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, loadTestToken, tls } = {}) {
   if (typeof hostPasscode !== 'string' || hostPasscode.length === 0) throw new TypeError('比赛口令不能为空');
+  if (loadTestToken !== undefined && (typeof loadTestToken !== 'string' || loadTestToken.length < 16)) {
+    throw new TypeError('压测令牌至少需要 16 个字符');
+  }
   const app = express();
   const server = tls ? createSecureServer(tls, app) : createServer(app);
   const game = new Game();
   const sockets = new Map();
   const root = path.dirname(fileURLToPath(import.meta.url));
   const expectedPasscode = Buffer.from(hostPasscode);
-  const validPasscode = value => {
-    if (typeof value !== 'string') return false;
-    const actualPasscode = Buffer.from(value);
-    return actualPasscode.length === expectedPasscode.length && timingSafeEqual(actualPasscode, expectedPasscode);
-  };
+  const expectedLoadTestToken = loadTestToken === undefined ? null : Buffer.from(loadTestToken);
   app.disable('x-powered-by');
   app.get('/api/info', (req, res) => {
     const address = server.address();
@@ -60,12 +84,19 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, tls
       return;
     }
     if (wss.clients.size > 550) { ws.close(1013, '房间连接数已满'); return; }
+    const token = req.headers['x-derby-load-test-token'];
+    if (token !== undefined && (!expectedLoadTestToken || !matchesSecret(token, expectedLoadTestToken))) {
+      ws.close(1008, '未启用压测或令牌无效');
+      return;
+    }
     let playerId;
     let messages = 0;
     let windowStart = Date.now();
+    ws.isPlayer = false;
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     const send = data => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); };
+    if (token !== undefined) send({ type: 'load-test-ready' });
     send({ type: 'state', state: game.snapshot() });
     ws.on('message', raw => {
       try {
@@ -81,6 +112,7 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, tls
           if (old && old !== ws) old.close(1000, '已在其他页面连接');
           const player = game.connect(message.id);
           playerId = message.id;
+          ws.isPlayer = true;
           sockets.set(playerId, ws);
           send({ type: 'joined', horse: player.horse });
         } else if (message.type === 'select') {
@@ -89,12 +121,12 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, tls
         } else if (message.type === 'boost') {
           if (game.boost(playerId, now)) send({ type: 'boosted' });
         } else if (message.type === 'control') {
-          if (!validPasscode(message.passcode)) throw new Error('比赛口令错误');
+          if (!matchesSecret(message.passcode, expectedPasscode)) throw new Error('比赛口令错误');
           if (message.action === 'start') game.start();
           else if (message.action === 'reset') game.reset();
           else if (message.action === 'configure') game.configure(message.duration, message.demo);
           else throw new Error('无效的主持人操作');
-          broadcast();
+          broadcast(true);
         } else throw new Error('未知消息类型');
       } catch (error) { send({ type: 'error', message: error.message }); }
     });
@@ -106,18 +138,30 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, tls
     });
     ws.on('error', error => console.error('WebSocket connection error:', error.message));
   });
-  function broadcast() {
-    const message = JSON.stringify({ type: 'state', state: game.snapshot() });
+  function broadcast(sendPlayers = false) {
+    const snapshot = game.snapshot();
+    const screenMessage = JSON.stringify({ type: 'state', state: snapshot });
     for (const ws of wss.clients) {
-      if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536) ws.send(message);
+      if (!ws.isPlayer && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < MAX_BUFFERED_BYTES) {
+        ws.send(screenMessage);
+      }
+    }
+    if (sendPlayers) {
+      const playerMessage = JSON.stringify({ type: 'player-state', state: compactPlayerState(snapshot) });
+      for (const ws of wss.clients) {
+        if (ws.isPlayer && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < MAX_BUFFERED_BYTES) {
+          ws.send(playerMessage);
+        }
+      }
     }
   }
   let last = performance.now();
+  let broadcastTick = 0;
   const timer = setInterval(() => {
     const now = performance.now();
     game.tick((now - last) / 1000);
     last = now;
-    broadcast();
+    broadcast(++broadcastTick % PLAYER_STATE_EVERY_TICKS === 0);
   }, 100);
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
@@ -147,7 +191,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const scheme = tls ? 'https' : 'http';
   const publicUrl = process.env.PUBLIC_URL || `${scheme}://${ip}:${port}`;
   const hostPasscode = process.env.MATCH_PASSCODE || DEFAULT_HOST_PASSCODE;
-  const instance = createApp({ publicUrl, tls, hostPasscode });
+  const instance = createApp({ publicUrl, tls, hostPasscode, loadTestToken: process.env.DERBY_LOAD_TEST_TOKEN });
   instance.server.listen(port, '0.0.0.0', () => {
     const { appUrl, assistUrl } = getPublicUrls({ publicUrl, scheme, port });
     console.log(`\nNEON DERBY · 霓虹赛马夜\n主持人模式入口: ${appUrl}\n助力模式入口（二维码）: ${assistUrl}\n`);

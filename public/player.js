@@ -2,6 +2,7 @@ import { horseArt } from './horse-art.js';
 const $ = id => document.getElementById(id);
 let socket, state, selected = null, count = 0, lastBoost = 0, retry, motionEnabled = false, lastAcceleration, lastMotion = 0, toastTimer, previousRound, initialized = false, choosing = true;
 let playerId;
+const BOOST_INTERVAL = 250;
 function toast(message) {
   $('toast').textContent = message; $('toast').classList.remove('hidden');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 4500);
@@ -26,7 +27,7 @@ function send(message) {
 }
 function boost() {
   const now = performance.now();
-  if (state?.phase !== 'racing' || selected === null || now - lastBoost < 140) return;
+  if (state?.phase !== 'racing' || selected === null || now - lastBoost < BOOST_INTERVAL) return;
   if (!send({ type: 'boost' })) return;
   lastBoost = now;
 }
@@ -67,6 +68,24 @@ $('motion-button').onclick = async () => {
     console.error('Motion permission failed:', error); toast(`无法开启摇一摇：${error.message}，请点击助力`);
   }
 };
+function mergePlayerState(next) {
+  if (!state) return;
+  state = {
+    ...state,
+    phase: next.p, remaining: next.r, countdown: next.c, demo: next.d, round: next.n, online: next.o,
+    ranking: next.k,
+    horses: state.horses.map((horse, index) => {
+      const values = next.h[index] || [];
+      return {
+        ...horse,
+        distance: values[0] ?? horse.distance,
+        energy: values[1] ?? horse.energy,
+        supporters: values[2] ?? horse.supporters,
+      };
+    }),
+  };
+  render();
+}
 function render() {
   if (!state) return;
   if (previousRound !== state.round || state.phase === 'lobby') {
@@ -123,6 +142,7 @@ function connect() {
   socket.onmessage = event => {
     const message = JSON.parse(event.data);
     if (message.type === 'state') { state = message.state; render(); }
+    else if (message.type === 'player-state') mergePlayerState(message.state);
     else if (message.type === 'joined' || message.type === 'selected') {
       selected = message.horse; choosing = selected === null; render();
     } else if (message.type === 'boosted') {

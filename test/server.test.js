@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
-import { createApp, getPublicUrls } from '../server.js';
+import { Game } from '../game.js';
+import { compactPlayerState, createApp, getPublicUrls } from '../server.js';
 
 function inbox(ws) {
   const queue = [], waiters = [];
@@ -37,6 +38,63 @@ test('deployment URLs expose the host screen and assist-mode entry', () => {
     appUrl: 'https://nianhuisaima1.react.mobi',
     assistUrl: 'https://nianhuisaima1.react.mobi/play',
   });
+});
+
+test('compact player state keeps only dynamic fields', () => {
+  const game = new Game();
+  for (let index = 0; index < 300; index++) game.connect(randomUUID());
+  game.start();
+  game.tick(6);
+  const full = JSON.stringify({ type: 'state', state: game.snapshot() });
+  const compact = JSON.stringify({ type: 'player-state', state: compactPlayerState(game.snapshot()) });
+  assert.ok(Buffer.byteLength(compact) < Buffer.byteLength(full) * .5);
+  assert.deepEqual(Object.keys(compactPlayerState(game.snapshot())).sort(), ['c', 'd', 'h', 'k', 'n', 'o', 'p', 'r']);
+});
+
+test('screen receives full 10Hz state while players receive compact throttled state', { timeout: 5000 }, async t => {
+  const instance = createApp({ hostPasscode: 'test-passcode' });
+  await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
+  t.after(() => instance.close());
+  const port = instance.server.address().port;
+  const screen = new WebSocket(`ws://127.0.0.1:${port}`);
+  const player = new WebSocket(`ws://127.0.0.1:${port}`), playerInbox = inbox(player);
+  const screenMessages = [], playerMessages = [];
+  screen.on('message', raw => screenMessages.push(JSON.parse(raw)));
+  player.on('message', raw => playerMessages.push({ type: JSON.parse(raw).type, bytes: raw.length }));
+  await Promise.all([once(screen, 'open'), once(player, 'open')]);
+  player.send(JSON.stringify({ type: 'join', id: randomUUID() }));
+  await playerInbox(message => message.type === 'joined');
+  await new Promise(resolve => setTimeout(resolve, 350));
+  screenMessages.length = 0; playerMessages.length = 0;
+  await new Promise(resolve => setTimeout(resolve, 850));
+  const screenStates = screenMessages.filter(message => message.type === 'state');
+  const playerStates = playerMessages.filter(message => message.type === 'player-state');
+  assert.ok(screenStates.length >= 3);
+  assert.ok(playerStates.length >= 1 && playerStates.length <= 4);
+  assert.equal(playerMessages.filter(message => message.type === 'state').length, 0);
+});
+
+test('load test opt-in requires the configured token and preserves ordinary connections', { timeout: 5000 }, async t => {
+  const token = randomUUID();
+  for (const [loadTestToken, header, expected] of [
+    [undefined, token, 'rejected'],
+    [token, randomUUID(), 'rejected'],
+    [token, token, 'load-test-ready'],
+    [token, undefined, 'state'],
+  ]) {
+    const instance = createApp({ loadTestToken });
+    await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
+    t.after(() => instance.close());
+    const headers = header === undefined ? {} : { 'x-derby-load-test-token': header };
+    const ws = new WebSocket(`ws://127.0.0.1:${instance.server.address().port}`, { headers });
+    if (expected === 'rejected') {
+      const [code] = await once(ws, 'close');
+      assert.equal(code, 1008);
+    } else {
+      const [message] = await once(ws, 'message');
+      assert.equal(JSON.parse(message).type, expected);
+    }
+  }
 });
 
 test('LAN QR, passcode-protected controls and 200 simultaneous player connections', { timeout: 25000 }, async t => {
