@@ -30,31 +30,28 @@ function inbox(ws) {
   };
 }
 
-test('deployment URLs expose the public host address and assist-mode entry', () => {
+test('deployment URLs expose the host screen and assist-mode entry', () => {
   assert.deepEqual(getPublicUrls({
     publicUrl: 'https://nianhuisaima1.react.mobi/',
-    adminKey: '0123456789abcdef',
   }), {
-    hostUrl: 'https://nianhuisaima1.react.mobi/?host=0123456789abcdef',
+    appUrl: 'https://nianhuisaima1.react.mobi',
     assistUrl: 'https://nianhuisaima1.react.mobi/play',
   });
 });
 
-test('LAN QR, host authorization and 200 simultaneous player connections', { timeout: 25000 }, async t => {
-  const instance = createApp({ publicUrl: 'http://192.168.1.8:3000' });
+test('LAN QR, passcode-protected controls and 200 simultaneous player connections', { timeout: 25000 }, async t => {
+  const instance = createApp({ publicUrl: 'http://192.168.1.8:3000', hostPasscode: 'test-passcode' });
   await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
   t.after(() => instance.close());
   const port = instance.server.address().port, base = `http://127.0.0.1:${port}`;
   const info = await (await fetch(`${base}/api/info`)).json();
-  assert.equal(info.joinUrl, 'http://192.168.1.8:3000/play'); assert.equal(info.host, false);
+  assert.equal(info.joinUrl, 'http://192.168.1.8:3000/play'); assert.equal(info.hostMode, true);
   assert.match(await (await fetch(`${base}/`)).text(), /助力模式入口/);
+  assert.match(await (await fetch(`${base}/`)).text(), /host-passcode/);
   assert.match(await (await fetch(`${base}/play`)).text(), /进入助力模式/);
   const qr = await fetch(`${base}/api/qr`);
   assert.equal(qr.headers.get('content-type'), 'image/png'); assert.ok((await qr.arrayBuffer()).byteLength > 1000);
-  const auth = await fetch(`${base}/?host=${instance.adminKey}`, { redirect: 'manual' });
-  assert.equal(auth.status, 302);
-  const cookie = auth.headers.get('set-cookie').split(';')[0];
-  const host = new WebSocket(`ws://127.0.0.1:${port}`, { headers: { Cookie: cookie } }), hostInbox = inbox(host);
+  const host = new WebSocket(`ws://127.0.0.1:${port}`), hostInbox = inbox(host);
   await once(host, 'open');
   const players = await Promise.all(Array.from({ length: 200 }, async (_, i) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}`), receive = inbox(ws);
@@ -67,11 +64,12 @@ test('LAN QR, host authorization and 200 simultaneous player connections', { tim
   }));
   assert.equal(instance.game.snapshot().online, 200);
   assert.equal(instance.game.snapshot().horses.reduce((sum, h) => sum + h.supporters, 0), 200);
-  players[0].ws.send(JSON.stringify({ type: 'control', action: 'start' }));
-  assert.match((await players[0].receive(m => m.type === 'error')).message, /主持人/);
-  host.send(JSON.stringify({ type: 'control', action: 'configure', duration: 10, demo: false }));
+  players[0].ws.send(JSON.stringify({ type: 'control', action: 'start', passcode: 'wrong-passcode' }));
+  assert.match((await players[0].receive(m => m.type === 'error')).message, /口令/);
+  assert.equal(instance.game.snapshot().phase, 'lobby');
+  host.send(JSON.stringify({ type: 'control', action: 'configure', duration: 10, demo: false, passcode: 'test-passcode' }));
   await hostInbox(m => m.type === 'state' && m.state.duration === 10);
-  host.send(JSON.stringify({ type: 'control', action: 'start' }));
+  host.send(JSON.stringify({ type: 'control', action: 'start', passcode: 'test-passcode' }));
   await hostInbox(m => m.type === 'state' && m.state.phase === 'countdown');
   instance.game.tick(5);
   for (let pulse = 0; pulse < 8; pulse++) {

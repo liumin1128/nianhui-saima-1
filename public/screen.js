@@ -11,13 +11,20 @@ function send(message) {
   if (socket?.readyState !== WebSocket.OPEN) { toast('连接已断开，请等待重新连接'); return; }
   socket.send(JSON.stringify(message));
 }
+function sendControl(action, values = {}) {
+  const passcode = $('host-passcode').value.trim();
+  if (!passcode) {
+    toast('请先输入比赛口令'); $('host-passcode').focus(); return;
+  }
+  send({ type: 'control', action, passcode, ...values });
+}
 function setCamera(mode) {
   scene?.camera(mode);
   $('camera-label').textContent = cameraNames[mode];
   document.querySelectorAll('.camera').forEach(button => button.classList.toggle('active', button.dataset.camera === mode));
 }
 function configure() {
-  send({ type: 'control', action: 'configure', duration: Number($('duration').value), demo: $('demo').checked });
+  sendControl('configure', { duration: Number($('duration').value), demo: $('demo').checked });
 }
 function tone(frequency, duration = .12, volume = .07) {
   if (!soundOn || !audio) return;
@@ -46,14 +53,15 @@ document.querySelectorAll('.camera').forEach(button => {
   button.onclick = () => { $('auto-camera').checked = false; setCamera(button.dataset.camera); };
 });
 $('auto-camera').onchange = () => { cameraCycle = -1; if (!$('auto-camera').checked) return; autoCamera(); };
-$('start').onclick = () => send({ type: 'control', action: 'start' });
+$('start').onclick = () => sendControl('start');
 $('reset').onclick = () => {
   if (state?.phase === 'racing' || state?.phase === 'countdown') {
     if (!confirm('比赛正在进行，确定终止并重置？')) return;
   }
-  send({ type: 'control', action: 'reset' });
+  sendControl('reset');
 };
 $('duration').onchange = configure; $('demo').onchange = configure;
+$('host-passcode').addEventListener('input', updateHostControls);
 function autoCamera() {
   if (!$('auto-camera').checked || !state) return;
   if (state.phase === 'countdown') setCamera('start');
@@ -63,6 +71,14 @@ function autoCamera() {
       cameraCycle = cycle; setCamera(['wide', 'leader', 'wide', 'side'][cycle % 4]);
     }
   } else setCamera('wide');
+}
+function updateHostControls() {
+  const connected = socket?.readyState === WebSocket.OPEN;
+  const ready = host && connected && Boolean($('host-passcode').value.trim()) && Boolean(state);
+  $('start').disabled = !ready || state.phase !== 'lobby';
+  $('reset').disabled = !ready;
+  $('duration').disabled = !ready || state.phase !== 'lobby';
+  $('demo').disabled = $('duration').disabled;
 }
 function render(next) {
   state = next;
@@ -113,12 +129,8 @@ function render(next) {
     $(`meter-${h.id}`).style.width = `${h.energy}%`;
     $(`card-${h.id}`).classList.toggle('leading', state.phase !== 'lobby' && state.ranking[0] === h.id);
   });
-  const connected = socket?.readyState === WebSocket.OPEN;
-  $('start').disabled = !host || !connected || state.phase !== 'lobby';
-  $('reset').disabled = !host || !connected;
-  $('duration').disabled = !host || !connected || state.phase !== 'lobby';
-  $('demo').disabled = $('duration').disabled;
   $('duration').value = String(state.duration); $('demo').checked = state.demo;
+  updateHostControls();
   $('results').classList.toggle('hidden', state.phase !== 'finished' || dismissedResultRound === state.round);
   if (state.phase === 'finished' && previousPhase !== 'finished') {
     tone(880, .8);
@@ -161,8 +173,9 @@ try {
   const response = await fetch('/api/info');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const info = await response.json();
-  host = info.host; $('join-link').href = info.joinUrl; $('join-link').textContent = `助力模式入口：${info.joinUrl}`;
-  $('host-description').textContent = host ? '主持人已授权 · 先集结，再鸣枪' : '只读大屏 · 请打开终端显示的主持人地址';
+  host = info.hostMode === true; $('join-link').href = info.joinUrl; $('join-link').textContent = `助力模式入口：${info.joinUrl}`;
+  $('host-description').textContent = host ? '主持人模式 · 输入比赛口令即可开始一次比赛' : '主持人模式暂不可用，请刷新重试';
+  updateHostControls();
   connect();
 } catch (error) {
   console.error('Initialization failed:', error);

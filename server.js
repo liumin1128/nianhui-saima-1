@@ -3,43 +3,41 @@ import { createServer } from 'node:http';
 import { createServer as createSecureServer } from 'node:https';
 import { readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
 import QRCode from 'qrcode';
 import { Game } from './game.js';
 
-export function getPublicUrls({ publicUrl, scheme = 'http', port, adminKey } = {}) {
+export const DEFAULT_HOST_PASSCODE = 'saima2026';
+
+export function getPublicUrls({ publicUrl, scheme = 'http', port } = {}) {
   const base = (publicUrl || `${scheme}://localhost:${port}`).replace(/\/$/, '');
   return {
-    hostUrl: adminKey ? `${base}/?host=${adminKey}` : undefined,
+    appUrl: base,
     assistUrl: `${base}/play`,
   };
 }
 
-export function createApp({ publicUrl, adminKey = randomBytes(24).toString('hex'), tls } = {}) {
+export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, tls } = {}) {
+  if (typeof hostPasscode !== 'string' || hostPasscode.length === 0) throw new TypeError('比赛口令不能为空');
   const app = express();
   const server = tls ? createSecureServer(tls, app) : createServer(app);
   const game = new Game();
   const sockets = new Map();
   const root = path.dirname(fileURLToPath(import.meta.url));
-  const validKey = value => typeof value === 'string' && /^[a-f0-9]+$/.test(value) && value.length === adminKey.length &&
-    timingSafeEqual(Buffer.from(value), Buffer.from(adminKey));
-  const isHost = request => validKey(request.headers.cookie?.match(/(?:^|; )derby_host=([a-f0-9]+)/)?.[1]);
+  const expectedPasscode = Buffer.from(hostPasscode);
+  const validPasscode = value => {
+    if (typeof value !== 'string') return false;
+    const actualPasscode = Buffer.from(value);
+    return actualPasscode.length === expectedPasscode.length && timingSafeEqual(actualPasscode, expectedPasscode);
+  };
   app.disable('x-powered-by');
-  app.get('/', (req, res, next) => {
-    if (req.query.host !== undefined) {
-      if (!validKey(req.query.host)) return res.status(403).send('主持人密钥无效');
-      res.cookie('derby_host', adminKey, { httpOnly: true, sameSite: 'strict', secure: Boolean(tls) });
-      return res.redirect('/');
-    }
-    next();
-  });
   app.get('/api/info', (req, res) => {
     const address = server.address();
     const { assistUrl } = getPublicUrls({ publicUrl, port: address.port });
-    res.json({ joinUrl: assistUrl, host: isHost(req) });
+    res.json({ joinUrl: assistUrl, hostMode: true });
   });
   app.get('/api/qr', async (req, res, next) => {
     try {
@@ -62,7 +60,6 @@ export function createApp({ publicUrl, adminKey = randomBytes(24).toString('hex'
       return;
     }
     if (wss.clients.size > 550) { ws.close(1013, '房间连接数已满'); return; }
-    const host = isHost(req);
     let playerId;
     let messages = 0;
     let windowStart = Date.now();
@@ -92,7 +89,7 @@ export function createApp({ publicUrl, adminKey = randomBytes(24).toString('hex'
         } else if (message.type === 'boost') {
           if (game.boost(playerId, now)) send({ type: 'boosted' });
         } else if (message.type === 'control') {
-          if (!host) throw new Error('只有主持人可以操作比赛');
+          if (!validPasscode(message.passcode)) throw new Error('比赛口令错误');
           if (message.action === 'start') game.start();
           else if (message.action === 'reset') game.reset();
           else if (message.action === 'configure') game.configure(message.duration, message.demo);
@@ -135,7 +132,7 @@ export function createApp({ publicUrl, adminKey = randomBytes(24).toString('hex'
     await new Promise(resolve => wss.close(resolve));
     await new Promise(resolve => server.close(resolve));
   }
-  return { server, game, close, adminKey };
+  return { server, game, close };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -149,10 +146,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     ? { cert: readFileSync(process.env.TLS_CERT), key: readFileSync(process.env.TLS_KEY) } : undefined;
   const scheme = tls ? 'https' : 'http';
   const publicUrl = process.env.PUBLIC_URL || `${scheme}://${ip}:${port}`;
-  const instance = createApp({ publicUrl, tls });
+  const hostPasscode = process.env.MATCH_PASSCODE || DEFAULT_HOST_PASSCODE;
+  const instance = createApp({ publicUrl, tls, hostPasscode });
   instance.server.listen(port, '0.0.0.0', () => {
-    const { hostUrl, assistUrl } = getPublicUrls({ publicUrl, scheme, port, adminKey: instance.adminKey });
-    console.log(`\nNEON DERBY · 霓虹赛马夜\n主持人地址（请勿分享）: ${hostUrl}\n助力模式入口（二维码）: ${assistUrl}\n`);
+    const { appUrl, assistUrl } = getPublicUrls({ publicUrl, scheme, port });
+    console.log(`\nNEON DERBY · 霓虹赛马夜\n主持人模式入口: ${appUrl}\n助力模式入口（二维码）: ${assistUrl}\n`);
     if (!tls) console.log('HTTP 模式：手机点击助力可用；摇动传感器通常需要可信 HTTPS。');
   });
   instance.server.on('error', error => { console.error('无法启动服务器:', error.message); process.exitCode = 1; instance.close(); });

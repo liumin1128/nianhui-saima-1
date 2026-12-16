@@ -118,8 +118,9 @@ h2{margin:0;font-size:15px}
 .host-title>span{color:#b7a3f3;font-size:23px;background:#30293f;border-radius:9px;width:40px;height:40px;display:grid;place-items:center}
 .host-title strong{display:block;font-size:12px}
 .host-title small{display:block;font-size:9px;color:var(--muted);margin-top:5px}
-.host-settings{display:flex;align-items:center;gap:18px;font-size:11px;color:#a4a9bd}
+.host-settings{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:18px;font-size:11px;color:#a4a9bd}
 .host-settings select{margin-left:9px;background:#24283a;border:1px solid #3b4057;border-radius:6px;color:#e7e9f5;padding:8px 24px 8px 10px}
+.passcode-label{display:flex;align-items:center;gap:8px}.passcode-label input{width:145px;background:#24283a;border:1px solid #4d4765;border-radius:6px;color:#e7e9f5;padding:8px 10px;outline:none}.passcode-label input:focus{border-color:#b7a3f3;box-shadow:0 0 0 2px #b7a3f322}.passcode-label input::placeholder{color:#71758e}
 .demo-label{display:flex;gap:5px;align-items:center;font-size:10px}
 .demo-label input{accent-color:#b59ef2}
 .secondary{border:1px solid #42475c;background:#222638;padding:10px 16px;border-radius:7px;font-size:11px}
