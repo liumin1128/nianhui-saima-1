@@ -11,7 +11,7 @@ import QRCode from 'qrcode';
 import { Game } from './game.js';
 
 export const DEFAULT_HOST_PASSCODE = 'saima2026';
-const PLAYER_STATE_EVERY_TICKS = 3;
+const PLAYER_STATE_EVERY_TICKS = 5;
 const MAX_BUFFERED_BYTES = 8192;
 
 export function getPublicUrls({ publicUrl, scheme = 'http', port } = {}) {
