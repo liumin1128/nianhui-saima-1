@@ -1,0 +1,151 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { createServer as createSecureServer } from 'node:https';
+import { readFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { WebSocketServer, WebSocket } from 'ws';
+import QRCode from 'qrcode';
+import { Game } from './game.js';
+
+export function createApp({ publicUrl, adminKey = randomBytes(24).toString('hex'), tls } = {}) {
+  const app = express();
+  const server = tls ? createSecureServer(tls, app) : createServer(app);
+  const game = new Game();
+  const sockets = new Map();
+  const root = path.dirname(fileURLToPath(import.meta.url));
+  const validKey = value => typeof value === 'string' && /^[a-f0-9]+$/.test(value) && value.length === adminKey.length &&
+    timingSafeEqual(Buffer.from(value), Buffer.from(adminKey));
+  const isHost = request => validKey(request.headers.cookie?.match(/(?:^|; )derby_host=([a-f0-9]+)/)?.[1]);
+  app.disable('x-powered-by');
+  app.get('/', (req, res, next) => {
+    if (req.query.host !== undefined) {
+      if (!validKey(req.query.host)) return res.status(403).send('主持人密钥无效');
+      res.cookie('derby_host', adminKey, { httpOnly: true, sameSite: 'strict', secure: Boolean(tls) });
+      return res.redirect('/');
+    }
+    next();
+  });
+  app.get('/api/info', (req, res) => {
+    const address = server.address();
+    const base = publicUrl || `http://localhost:${address.port}`;
+    res.json({ joinUrl: `${base.replace(/\/$/, '')}/play`, host: isHost(req) });
+  });
+  app.get('/api/qr', async (req, res, next) => {
+    try {
+      const address = server.address();
+      const base = publicUrl || `http://localhost:${address.port}`;
+      res.type('png').send(await QRCode.toBuffer(`${base.replace(/\/$/, '')}/play`, { width: 320, margin: 2 }));
+    } catch (error) { next(error); }
+  });
+  app.get('/play', (req, res) => res.sendFile(path.join(root, 'public/player.html')));
+  app.use(express.static(path.join(root, 'public')));
+  app.use((error, req, res, next) => {
+    console.error('HTTP request failed:', error);
+    res.status(500).json({ error: '服务器异常，请联系主持人' });
+  });
+  const wss = new WebSocketServer({ server, maxPayload: 2048 });
+  wss.on('connection', (ws, req) => {
+    // Accept native clients without Origin for operational tests; browser requests must be same-origin.
+    if (req.headers.origin && req.headers.origin !== `${tls ? 'https' : 'http'}://${req.headers.host}`) {
+      ws.close(1008, 'Origin not allowed');
+      return;
+    }
+    if (wss.clients.size > 550) { ws.close(1013, '房间连接数已满'); return; }
+    const host = isHost(req);
+    let playerId;
+    let messages = 0;
+    let windowStart = Date.now();
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    const send = data => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); };
+    send({ type: 'state', state: game.snapshot() });
+    ws.on('message', raw => {
+      try {
+        const now = Date.now();
+        if (now - windowStart >= 1000) { messages = 0; windowStart = now; }
+        if (++messages > 35) { ws.close(1008, '发送过于频繁'); return; }
+        const message = JSON.parse(raw.toString());
+        if (!message || typeof message !== 'object') throw new Error('无效消息');
+        if (message.type === 'join') {
+          if (playerId) throw new Error('已经加入房间');
+          if (typeof message.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(message.id)) throw new Error('无效的玩家编号');
+          const old = sockets.get(message.id);
+          if (old && old !== ws) old.close(1000, '已在其他页面连接');
+          const player = game.connect(message.id);
+          playerId = message.id;
+          sockets.set(playerId, ws);
+          send({ type: 'joined', horse: player.horse });
+        } else if (message.type === 'select') {
+          game.select(playerId, message.horse);
+          send({ type: 'selected', horse: message.horse });
+        } else if (message.type === 'boost') {
+          if (game.boost(playerId, now)) send({ type: 'boosted' });
+        } else if (message.type === 'control') {
+          if (!host) throw new Error('只有主持人可以操作比赛');
+          if (message.action === 'start') game.start();
+          else if (message.action === 'reset') game.reset();
+          else if (message.action === 'configure') game.configure(message.duration, message.demo);
+          else throw new Error('无效的主持人操作');
+          broadcast();
+        } else throw new Error('未知消息类型');
+      } catch (error) { send({ type: 'error', message: error.message }); }
+    });
+    ws.on('close', () => {
+      if (playerId && sockets.get(playerId) === ws) {
+        game.disconnect(playerId);
+        sockets.delete(playerId);
+      }
+    });
+    ws.on('error', error => console.error('WebSocket connection error:', error.message));
+  });
+  function broadcast() {
+    const message = JSON.stringify({ type: 'state', state: game.snapshot() });
+    for (const ws of wss.clients) {
+      if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 65536) ws.send(message);
+    }
+  }
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    game.tick((now - last) / 1000);
+    last = now;
+    broadcast();
+  }, 100);
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!ws.alive) ws.terminate();
+      else { ws.alive = false; ws.ping(); }
+    }
+  }, 15000);
+  async function close() {
+    clearInterval(timer);
+    clearInterval(heartbeat);
+    for (const ws of wss.clients) ws.terminate();
+    await new Promise(resolve => wss.close(resolve));
+    await new Promise(resolve => server.close(resolve));
+  }
+  return { server, game, close, adminKey };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT || 3108);
+  const addresses = Object.entries(networkInterfaces())
+    .filter(([name]) => !/utun|bridge|docker/.test(name))
+    .flatMap(([, entries]) => entries)
+    .filter(entry => entry.family === 'IPv4' && !entry.internal);
+  const ip = addresses[0]?.address || 'localhost';
+  const tls = process.env.TLS_CERT && process.env.TLS_KEY
+    ? { cert: readFileSync(process.env.TLS_CERT), key: readFileSync(process.env.TLS_KEY) } : undefined;
+  const scheme = tls ? 'https' : 'http';
+  const publicUrl = process.env.PUBLIC_URL || `${scheme}://${ip}:${port}`;
+  const instance = createApp({ publicUrl, tls });
+  instance.server.listen(port, '0.0.0.0', () => {
+    console.log(`\nNEON DERBY · 霓虹赛马夜\n主持人（不要分享）: ${scheme}://localhost:${port}/?host=${instance.adminKey}\n手机扫码地址: ${publicUrl}/play\n`);
+    if (!tls) console.log('HTTP 模式：手机点击助力可用；摇动传感器通常需要可信 HTTPS。');
+  });
+  instance.server.on('error', error => { console.error('无法启动服务器:', error.message); process.exitCode = 1; instance.close(); });
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => instance.close().then(() => process.exit(0)));
+}

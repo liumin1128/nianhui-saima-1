@@ -1,0 +1,21 @@
+{
+  "name": "neon-derby",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild public/screen.js --bundle --format=esm --minify --outfile=public/dist/screen.js",
+    "start": "node server.js",
+    "dev": "npm run build && npm start",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "qrcode": "^1.5.4",
+    "three": "^0.182.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
+}
