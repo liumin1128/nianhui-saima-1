@@ -81,7 +81,7 @@ function render() {
   $('boost-panel').classList.toggle('hidden', showChoices);
   let subtitle = '每一次摇动，都是战队向前的力量。';
   if (selected === null && !canChoose) subtitle = '本轮已经开始，请围观比赛；下一轮即可选马参赛。';
-  else if (showChoices) subtitle = '选择一匹赛马，和伙伴一起冲向荣耀。';
+  else if (showChoices) subtitle = '选择一匹赛马，摇动手机或点击按钮，为它全力加速。';
   $('player-subtitle').textContent = subtitle;
   if (!initialized) {
     $('player-horses').innerHTML = state.horses.map(h => `<button class="pick-horse" data-id="${h.id}" style="--horse:${h.color}"><span class="pick-number">TEAM 0${h.id + 1}</span>${horseArt(h, 'pick')}<strong>${h.name}</strong><small>${h.title}</small><div class="pick-support"><span><span id="pick-support-${h.id}">0</span> 人已加入</span><b>选它 ↗</b></div></button>`).join('');

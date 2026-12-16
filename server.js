@@ -10,6 +10,14 @@ import { WebSocketServer, WebSocket } from 'ws';
 import QRCode from 'qrcode';
 import { Game } from './game.js';
 
+export function getPublicUrls({ publicUrl, scheme = 'http', port, adminKey } = {}) {
+  const base = (publicUrl || `${scheme}://localhost:${port}`).replace(/\/$/, '');
+  return {
+    hostUrl: adminKey ? `${base}/?host=${adminKey}` : undefined,
+    assistUrl: `${base}/play`,
+  };
+}
+
 export function createApp({ publicUrl, adminKey = randomBytes(24).toString('hex'), tls } = {}) {
   const app = express();
   const server = tls ? createSecureServer(tls, app) : createServer(app);
@@ -30,14 +38,14 @@ export function createApp({ publicUrl, adminKey = randomBytes(24).toString('hex'
   });
   app.get('/api/info', (req, res) => {
     const address = server.address();
-    const base = publicUrl || `http://localhost:${address.port}`;
-    res.json({ joinUrl: `${base.replace(/\/$/, '')}/play`, host: isHost(req) });
+    const { assistUrl } = getPublicUrls({ publicUrl, port: address.port });
+    res.json({ joinUrl: assistUrl, host: isHost(req) });
   });
   app.get('/api/qr', async (req, res, next) => {
     try {
       const address = server.address();
-      const base = publicUrl || `http://localhost:${address.port}`;
-      res.type('png').send(await QRCode.toBuffer(`${base.replace(/\/$/, '')}/play`, { width: 320, margin: 2 }));
+      const { assistUrl } = getPublicUrls({ publicUrl, port: address.port });
+      res.type('png').send(await QRCode.toBuffer(assistUrl, { width: 320, margin: 2 }));
     } catch (error) { next(error); }
   });
   app.get('/play', (req, res) => res.sendFile(path.join(root, 'public/player.html')));
@@ -143,7 +151,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const publicUrl = process.env.PUBLIC_URL || `${scheme}://${ip}:${port}`;
   const instance = createApp({ publicUrl, tls });
   instance.server.listen(port, '0.0.0.0', () => {
-    console.log(`\nNEON DERBY · 霓虹赛马夜\n主持人（不要分享）: ${scheme}://localhost:${port}/?host=${instance.adminKey}\n手机扫码地址: ${publicUrl}/play\n`);
+    const { hostUrl, assistUrl } = getPublicUrls({ publicUrl, scheme, port, adminKey: instance.adminKey });
+    console.log(`\nNEON DERBY · 霓虹赛马夜\n主持人地址（请勿分享）: ${hostUrl}\n助力模式入口（二维码）: ${assistUrl}\n`);
     if (!tls) console.log('HTTP 模式：手机点击助力可用；摇动传感器通常需要可信 HTTPS。');
   });
   instance.server.on('error', error => { console.error('无法启动服务器:', error.message); process.exitCode = 1; instance.close(); });

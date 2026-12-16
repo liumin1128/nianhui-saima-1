@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { WebSocket } from 'ws';
-import { createApp } from '../server.js';
+import { createApp, getPublicUrls } from '../server.js';
 
 function inbox(ws) {
   const queue = [], waiters = [];
@@ -30,6 +30,16 @@ function inbox(ws) {
   };
 }
 
+test('deployment URLs expose the public host address and assist-mode entry', () => {
+  assert.deepEqual(getPublicUrls({
+    publicUrl: 'https://nianhuisaima1.react.mobi/',
+    adminKey: '0123456789abcdef',
+  }), {
+    hostUrl: 'https://nianhuisaima1.react.mobi/?host=0123456789abcdef',
+    assistUrl: 'https://nianhuisaima1.react.mobi/play',
+  });
+});
+
 test('LAN QR, host authorization and 200 simultaneous player connections', { timeout: 25000 }, async t => {
   const instance = createApp({ publicUrl: 'http://192.168.1.8:3000' });
   await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
@@ -37,6 +47,8 @@ test('LAN QR, host authorization and 200 simultaneous player connections', { tim
   const port = instance.server.address().port, base = `http://127.0.0.1:${port}`;
   const info = await (await fetch(`${base}/api/info`)).json();
   assert.equal(info.joinUrl, 'http://192.168.1.8:3000/play'); assert.equal(info.host, false);
+  assert.match(await (await fetch(`${base}/`)).text(), /助力模式入口/);
+  assert.match(await (await fetch(`${base}/play`)).text(), /进入助力模式/);
   const qr = await fetch(`${base}/api/qr`);
   assert.equal(qr.headers.get('content-type'), 'image/png'); assert.ok((await qr.arrayBuffer()).byteLength > 1000);
   const auth = await fetch(`${base}/?host=${instance.adminKey}`, { redirect: 'manual' });

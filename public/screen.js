@@ -161,8 +161,8 @@ try {
   const response = await fetch('/api/info');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const info = await response.json();
-  host = info.host; $('join-link').href = info.joinUrl; $('join-link').textContent = info.joinUrl;
-  $('host-description').textContent = host ? '主持人已授权 · 先集结，再鸣枪' : '只读大屏 · 请从终端中的专属链接进入主持人模式';
+  host = info.host; $('join-link').href = info.joinUrl; $('join-link').textContent = `助力模式入口：${info.joinUrl}`;
+  $('host-description').textContent = host ? '主持人已授权 · 先集结，再鸣枪' : '只读大屏 · 请打开终端显示的主持人地址';
   connect();
 } catch (error) {
   console.error('Initialization failed:', error);
