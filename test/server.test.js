@@ -51,6 +51,21 @@ test('compact player state keeps only dynamic fields', () => {
   assert.deepEqual(Object.keys(compactPlayerState(game.snapshot())).sort(), ['c', 'd', 'h', 'k', 'n', 'o', 'p', 'r']);
 });
 
+test('proxied HTTPS clients must use the configured public origin and matching host', async t => {
+  const publicUrl = 'https://race.example.com';
+  const instance = createApp({ publicUrl });
+  await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
+  t.after(() => instance.close());
+  const url = `ws://127.0.0.1:${instance.server.address().port}`;
+  const ws = new WebSocket(url, { origin: publicUrl, headers: { Host: 'race.example.com' } });
+  const [message] = await once(ws, 'message');
+  assert.equal(JSON.parse(message).type, 'state');
+  for (const [origin, Host] of [[publicUrl, 'elsewhere.example.com'], ['https://elsewhere.example.com', 'race.example.com']]) {
+    const rejected = new WebSocket(url, { origin, headers: { Host } });
+    assert.equal((await once(rejected, 'close'))[0], 1008);
+  }
+});
+
 test('screen receives full 10Hz state while players receive compact throttled state', { timeout: 5000 }, async t => {
   const instance = createApp({ hostPasscode: 'test-passcode' });
   await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
@@ -95,6 +110,48 @@ test('load test opt-in requires the configured token and preserves ordinary conn
       assert.equal(JSON.parse(message).type, expected);
     }
   }
+});
+
+test('mid-race join, team change, reconnect and voluntary leave keep the host running', { timeout: 10000 }, async t => {
+  const passcode = 'test-passcode';
+  const instance = createApp({ hostPasscode: passcode });
+  await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
+  t.after(() => instance.close());
+  const url = `ws://127.0.0.1:${instance.server.address().port}`;
+  const host = new WebSocket(url), hostInbox = inbox(host);
+  await once(host, 'open');
+  host.send(JSON.stringify({ type: 'control', action: 'start', passcode }));
+  await hostInbox(m => m.state?.phase === 'countdown');
+  instance.game.tick(6);
+  const id = randomUUID();
+  async function join(expectedHorse) {
+    const ws = new WebSocket(url), receive = inbox(ws);
+    await once(ws, 'open');
+    ws.send(JSON.stringify({ type: 'join', id }));
+    assert.equal((await receive(m => m.type === 'joined')).horse, expectedHorse);
+    return { ws, receive };
+  }
+  const { ws, receive } = await join(null);
+  ws.send(JSON.stringify({ type: 'select', horse: 1 }));
+  await receive(m => m.type === 'selected' && m.horse === 1);
+  ws.send(JSON.stringify({ type: 'boost' }));
+  await receive(m => m.type === 'boosted');
+  ws.send(JSON.stringify({ type: 'select', horse: 4 }));
+  await receive(m => m.type === 'selected' && m.horse === 4);
+  const before = await hostInbox(m => m.state?.horses[4].supporters === 1);
+  assert.equal(before.state.horses[1].supporters, 0);
+  ws.close();
+  await once(ws, 'close');
+  const reconnected = await join(4);
+  reconnected.ws.send(JSON.stringify({ type: 'leave' }));
+  assert.equal((await once(reconnected.ws, 'close'))[0], 1000);
+  const after = await hostInbox(m => m.state?.online === 0 && m.state.elapsed > before.state.elapsed);
+  assert.equal(after.state.phase, 'racing');
+  assert.equal(after.state.horses[1].boosts, 1);
+  assert.equal(after.state.horses[4].supporters, 0);
+  await join(null);
+  host.send(JSON.stringify({ type: 'control', action: 'reset', passcode }));
+  await hostInbox(m => m.state?.phase === 'lobby' && m.state.round === 1);
 });
 
 test('LAN QR, passcode-protected controls and 200 simultaneous player connections', { timeout: 25000 }, async t => {

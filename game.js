@@ -8,9 +8,14 @@ export const HORSES = [
   { id: 5, name: '飞云羊', title: '脚踏祥云，扶摇直上', color: '#62c6ff', accent: '#dbf4ff', type: 'cloud' }
 ];
 
+// Only disconnected players need an eviction policy. A busy room can keep
+// accepting new players without scanning everyone who ever visited.
+const RECONNECT_CACHE_SIZE = 1000;
+
 export class Game {
   constructor() {
     this.players = new Map();
+    this.disconnected = new Map();
     this.duration = 60;
     this.demo = false;
     this.round = 0;
@@ -26,23 +31,24 @@ export class Game {
   }
 
   connect(id) {
-    let player = this.players.get(id);
-    if (!player) {
-      if (this.players.size >= 1000) throw new Error('房间已满，请联系主持人重开房间');
-      player = { horse: null, connected: false, lastBoost: -Infinity };
-      this.players.set(id, player);
-    }
-    player.connected = true;
+    const player = this.players.get(id) ?? this.disconnected.get(id) ?? { horse: null, lastBoost: -Infinity };
+    this.disconnected.delete(id);
+    this.players.set(id, player);
     return player;
   }
 
-  disconnect(id) {
+  disconnect(id, { leave = false } = {}) {
     const player = this.players.get(id);
-    if (player) player.connected = false;
+    if (!player) return;
+    this.players.delete(id);
+    if (leave) player.horse = null;
+    this.disconnected.set(id, player);
+    if (this.disconnected.size > RECONNECT_CACHE_SIZE) {
+      this.disconnected.delete(this.disconnected.keys().next().value);
+    }
   }
 
   select(id, horse) {
-    if (!['lobby', 'finished'].includes(this.phase)) throw new Error('本轮已开始，下轮可以更换战队');
     if (!Number.isInteger(horse) || !this.horses[horse]) throw new Error('请选择一只小羊');
     const player = this.players.get(id);
     if (!player) throw new Error('连接已失效，请重新连接');
@@ -51,7 +57,7 @@ export class Game {
 
   boost(id, now) {
     const player = this.players.get(id);
-    if (this.phase !== 'racing' || !player?.connected || player.horse === null) return false;
+    if (this.phase !== 'racing' || !player || player.horse === null) return false;
     if (now - player.lastBoost < 125) return false;
     player.lastBoost = now;
     const horse = this.horses[player.horse];
@@ -100,17 +106,13 @@ export class Game {
 
   snapshot() {
     const supporters = this.horses.map(() => 0);
-    let online = 0;
     for (const player of this.players.values()) {
-      if (player.connected) {
-        online++;
-        if (player.horse !== null) supporters[player.horse]++;
-      }
+      if (player.horse !== null) supporters[player.horse]++;
     }
     return {
       phase: this.phase, duration: this.duration, remaining: this.remaining,
       countdown: this.countdown, elapsed: this.elapsed, demo: this.demo,
-      round: this.round, online,
+      round: this.round, online: this.players.size,
       horses: this.horses.map(h => ({ ...h, supporters: supporters[h.id] })),
       ranking: [...this.horses].sort((a, b) => b.distance - a.distance || a.id - b.id).map(h => h.id)
     };

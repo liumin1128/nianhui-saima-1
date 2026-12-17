@@ -6,7 +6,11 @@
 .player-header {height:54px;display:flex;justify-content:space-between;align-items:center;text-shadow:0 2px 6px #21112b}
 .player-header .brand {gap:6px;font-weight:800;font-size:17px;color:#fff2da;letter-spacing:.08em}
 .player-header .brand img {width:34px;height:34px}
-.player-header .connection {font-size:12px;color:white}
+.player-header .connection {font-size:12px;color:white;margin-left:auto}
+#leave-button {font-size:12px;color:#ffe9ce;margin-left:12px;border:1px solid #ffdc9675;border-radius:20px;background:#21132f9e;padding:8px 12px}
+#left-panel {display:grid;justify-items:center;gap:20px;padding-top:18dvh;font-size:17px}
+#left-panel img {width:min(40vw,185px)}
+#left-panel h2 {font-size:20px}
 .player-hero {display:grid;justify-items:center;gap:9px;color:#fff2d1;margin:6px 0 18px;text-shadow:0 2px 5px #180c19}
 .player-hero h1 img {display:block;width:min(53vw,220px);filter:drop-shadow(0 2px 2px #651723)}
 .player-hero p {font-size:13px;letter-spacing:.055em}
@@ -15,6 +19,17 @@
 .player-stats {display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#16162dee;border:1px solid var(--edge);border-radius:12px;font-size:12px;margin-bottom:14px}
 .player-stats strong,.player-stats svg {color:var(--gold)}
 .player-stats svg {vertical-align:-.2em;margin-right:.28em}
+.motion-button {display:flex;width:100%;gap:13px;padding:11px 15px;border-radius:13px;margin-bottom:14px;text-align:left;transition:transform .1s;
+  background:linear-gradient(110deg,#fff0bd,#ffbc59);border:1px solid #fff1b8;color:#682618;box-shadow:0 4px 22px #ffb33324}
+.motion-button svg {font-size:24px}
+.motion-button span {flex:1;display:grid;gap:3px}
+.motion-button strong {font-size:16px;letter-spacing:.04em}
+.motion-button small {font-size:12px;line-height:1.42}
+.motion-button:enabled::after {content:"›";font:28px/1 Arial}
+.motion-button:disabled {opacity:1;cursor:default;color:var(--gold);background:#271f33e6;border-color:#ffc1586b;box-shadow:none}
+.motion-button:disabled small {color:#e6deea}
+.motion-button[data-status="active"] {color:#84efc8;background:#153033ed;border-color:#67e3bb6b}
+.motion-button:is([data-status="insecure"],[data-status="unsupported"]) {color:#e9d9c8;background:#16162ded;border-color:var(--edge)}
 .player-teams {display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pick-team {position:relative;flex-direction:column;gap:0;
   background:radial-gradient(circle at 50% 25%,color-mix(in srgb,var(--team) 19%,transparent),transparent 65%),#1d2037;
@@ -40,8 +55,7 @@
 .boost-button strong {display:flex;align-items:center;gap:7px;font-size:24px;letter-spacing:.11em}
 .boost-button small {font-size:12px}
 .boost-button:disabled {background:linear-gradient(#8c3232,#541e31);opacity:.88}
-.motion-note {font-size:11px;color:#b2b4cd;line-height:1.8;margin:11px 0}
-.boost-count {font-size:13px;color:#d9d4dc;margin:13px 0 19px}
+.boost-count {font-size:13px;color:#d9d4dc;margin:13px 0 4px}
 .boost-count strong {color:var(--gold);font-size:22px;margin:0 5px}
 .change-team {color:var(--gold);font-size:13px;padding:12px}
 .player-foot {text-align:center;color:#b4afc4;font-size:12px;padding:20px 0 26px}
@@ -49,7 +63,27 @@
 .player-result h2 {font-size:20px;color:var(--gold);justify-content:center;margin-bottom:5px}
 .player-result p {font-size:13px;color:#ffe0b5;line-height:1.8}
 .player-body .toast {width:calc(100% - 40px);max-width:450px;text-align:center;font-size:12px;bottom:25px}
+@media (max-width:540px) {
+  .player-hero {margin:0 0 12px;gap:5px}
+  .player-hero h1 img {width:min(43vw,180px)}
+  .player-stats,.motion-button {margin-bottom:10px}
+  .player-teams {gap:9px}
+  .pick-team {padding:5px 10px 8px}
+  .pick-team .portrait {height:clamp(68px,calc((100dvh - 555px) / 3),120px)}
+  .pick-team strong,.pick-team small {margin-top:2px}
+  .pick-support {padding-top:5px;margin-top:5px}
+}
+@media (max-height:740px) {
+  .player-header {height:46px}
+  .has-team .player-stats {margin-top:0}
+  .motion-button,.player-stats {padding:8px 11px;margin-bottom:9px}
+  .boost-panel {padding:10px 14px 5px}
+  .selected-team .portrait {height:20dvh}
+  .boost-button {margin:12px 0}
+}
 @media (max-width:360px) {
+  .player-header {padding:0 10px}
+  #leave-button {margin-left:8px;padding:7px 9px}
   .pick-team {padding:9px 5px}
   .pick-team small {font-size:10px}
   .player-main {padding:0 10px}

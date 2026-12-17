@@ -16,6 +16,7 @@
   <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
   <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z" fill="currentColor"/></symbol>
   <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="shake" viewBox="0 0 24 24"><rect x="7.5" y="3" width="9" height="18" rx="2" transform="rotate(12 12 12)"/><path d="M11 18h1M4.5 4Q1 7 2 12m17.5 8Q23 17 22 12M5 8l-.5 3m14.5 5 .5-3"/></symbol>
   <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
   <symbol id="link" viewBox="0 0 24 24"><path d="M11 5H4v15h15v-7m-9 1L21 3m-7 0h7v7"/></symbol>
 </svg>

@@ -10,78 +10,81 @@
   <link rel="preload" as="image" href="/art/festival.webp">
 </head>
 <body class="screen">
-  <header class="topbar">
-    <a class="brand" href="/"><img src="/art/lamb-0.webp" alt=""><h1>小羊快跑</h1><span class="edition">羊年限定</span></a>
-    <div class="header-actions">
+  <main id="viewport" data-view="wide" data-phase="lobby" aria-label="新春赛场">
+    <div class="sky"></div>
+    <div class="scene-vignette"></div>
+    <header class="race-info">
+      <div class="race-status"><span id="phase-badge">等待发令</span><span id="round-label">第 01 场</span></div>
+      <div class="timer">
+        <span><svg><use href="/art/icons.svg#clock"/></svg><span id="timer-label">比赛时长</span></span>
+        <strong id="timer">01:00</strong>
+      </div>
+    </header>
+    <div id="intro" class="scene-intro">
+      <img src="/art/gold-title.webp" alt="金羊迎春">
+      <div class="ornament">羊年新春竞速赛</div>
+    </div>
+    <aside class="join-panel" aria-label="助力模式入口">
+      <div class="lantern"></div><div class="lantern"></div>
+      <h2>扫码助力</h2>
+      <a id="join-link" target="_blank" rel="noopener" aria-label="扫码或点击进入助力模式">
+        <img id="qr" src="/api/qr" alt="助力模式入口二维码">
+      </a>
+      <div class="join-steps">摇一摇或点击加速</div>
+    </aside>
+    <div id="lineup" class="lineup"></div>
+    <div id="scene-status" class="ornament"></div>
+    <div id="countdown" class="countdown hidden"></div>
+    <div id="render-error" class="render-error hidden"></div>
+    <section id="ranking" aria-label="实时排名"></section>
+    <div class="race-progress"><i id="progress-fill"></i></div>
+    <div id="results" class="results hidden"></div>
+  </main>
+  <footer class="screen-tools">
+    <div class="room-info">
+      <a class="brand" href="/"><img src="/art/lamb-0.webp" alt=""><h1>小羊快跑</h1></a>
       <span id="connection" class="connection">连接中</span>
       <span class="online"><svg><use href="/art/icons.svg#people"/></svg><b id="online">0</b> 人在线</span>
+    </div>
+    <div class="screen-actions">
       <button id="sound" class="icon-button" title="开启声音"><svg><use href="/art/icons.svg#mute"/></svg><span>声音关闭</span></button>
       <button id="fullscreen" class="icon-button" title="全屏"><svg><use href="/art/icons.svg#full"/></svg><span>全屏</span></button>
-    </div>
-  </header>
-  <main class="dashboard">
-    <div class="main-grid">
-      <section class="arena-panel panel" aria-label="新春赛场">
-        <div id="viewport" data-view="wide" data-phase="lobby">
-          <div class="sky"></div>
-          <div class="scene-vignette"></div>
-          <div class="race-status"><span id="phase-badge">等待发令</span><span id="round-label">第 01 场</span></div>
-          <div class="timer"><span><svg><use href="/art/icons.svg#clock"/></svg><span id="timer-label">比赛时长</span></span><strong id="timer">01:00</strong></div>
-          <div id="intro" class="scene-intro">
-            <img src="/art/gold-title.webp" alt="金羊迎春">
-            <div class="ornament">羊年新春竞速赛</div>
+      <details id="settings">
+        <summary><svg><use href="/art/icons.svg#tune"/></svg>比赛设置</summary>
+        <section class="host-panel" aria-label="主持人模式">
+          <h2>主持控制台</h2>
+          <label class="passcode-label"><svg><use href="/art/icons.svg#lock"/></svg>
+            <input id="host-passcode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入比赛口令" aria-label="比赛口令">
+          </label>
+          <div class="host-options">
+            <label class="duration-label">比赛时长
+              <select id="duration" disabled>
+                <option value="10">10 秒</option><option value="30">30 秒</option><option value="60" selected>60 秒</option>
+                <option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option>
+              </select>
+            </label>
+            <label class="switch-label"><input id="demo" type="checkbox" disabled><span class="switch"></span>演示模式</label>
           </div>
-          <div id="lineup" class="lineup"></div>
-          <div id="scene-status"></div>
-          <div id="countdown" class="countdown hidden"></div>
-          <div id="results" class="results hidden"></div>
-          <div id="render-error" class="render-error hidden"></div>
-          <div class="race-progress"><i id="progress-fill"></i></div>
-        </div>
-        <div class="camera-toolbar">
-          <span class="toolbar-label"><svg><use href="/art/icons.svg#camera"/></svg>导播镜头</span>
-          <div class="camera-options">
-            <button class="camera active" data-camera="wide"><svg><use href="/art/icons.svg#wide"/></svg>全景追踪</button>
-            <button class="camera" data-camera="leader"><svg><use href="/art/icons.svg#leader"/></svg>领跑特写</button>
-            <button class="camera" data-camera="side"><svg><use href="/art/icons.svg#side"/></svg>侧面疾驰</button>
-            <button class="camera" data-camera="start"><svg><use href="/art/icons.svg#start"/></svg>起跑聚焦</button>
+          <div class="camera-toolbar">
+            <div class="camera-heading">
+              <h2><svg><use href="/art/icons.svg#camera"/></svg>导播镜头</h2>
+              <label class="switch-label"><input id="auto-camera" type="checkbox" checked><span class="switch"></span>自动导播</label>
+            </div>
+            <div class="camera-options">
+              <button class="camera active" data-camera="wide"><svg><use href="/art/icons.svg#wide"/></svg>全景追踪</button>
+              <button class="camera" data-camera="leader"><svg><use href="/art/icons.svg#leader"/></svg>领跑特写</button>
+              <button class="camera" data-camera="side"><svg><use href="/art/icons.svg#side"/></svg>侧面疾驰</button>
+              <button class="camera" data-camera="start"><svg><use href="/art/icons.svg#start"/></svg>起跑聚焦</button>
+            </div>
           </div>
-          <label class="switch-label"><input id="auto-camera" type="checkbox" checked><span class="switch"></span>自动导播</label>
-        </div>
-      </section>
-      <aside class="side-panel">
-        <section class="join-panel panel" aria-label="助力模式入口">
-          <div class="lantern"></div><div class="lantern"></div>
-          <h2>扫码助力</h2>
-          <a id="join-link" target="_blank" rel="noopener" aria-label="扫码或点击进入助力模式">
-            <span class="qr-wrap"><img id="qr" src="/api/qr" alt="助力模式入口二维码"></span>
-          </a>
-          <div class="join-steps">选小羊 <b>›</b> 摇一摇或点击助力</div>
+          <div class="host-buttons">
+            <button id="reset" class="secondary" disabled><svg><use href="/art/icons.svg#reset"/></svg>重置比赛</button>
+            <button id="start" class="primary" disabled><svg><use href="/art/icons.svg#play"/></svg>开始比赛</button>
+          </div>
         </section>
-        <section class="leaderboard panel">
-          <div class="section-heading"><h2><svg><use href="/art/icons.svg#trophy"/></svg>实时排名</h2><span>距离 / 米</span></div>
-          <div id="ranking"></div>
-        </section>
-      </aside>
+      </details>
     </div>
-    <section class="host-panel panel" aria-label="主持人模式">
-      <h2><svg><use href="/art/icons.svg#tune"/></svg>主持控制台</h2>
-      <label class="passcode-label"><svg><use href="/art/icons.svg#lock"/></svg>
-        <input id="host-passcode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入比赛口令" aria-label="比赛口令">
-      </label>
-      <label class="duration-label">比赛时长
-        <select id="duration" disabled>
-          <option value="10">10 秒</option><option value="30">30 秒</option><option value="60" selected>60 秒</option>
-          <option value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option>
-        </select>
-      </label>
-      <label class="switch-label demo-label"><input id="demo" type="checkbox" disabled><span class="switch"></span>演示模式</label>
-      <div class="host-buttons">
-        <button id="reset" class="secondary" disabled><svg><use href="/art/icons.svg#reset"/></svg>重置比赛</button>
-        <button id="start" class="primary" disabled><svg><use href="/art/icons.svg#play"/></svg>开始比赛</button>
-      </div>
-    </section>
-  </main>
+  </footer>
   <div id="toast" role="status" class="toast hidden"></div>
   <script type="module" src="/dist/screen.js"></script>
 </body>

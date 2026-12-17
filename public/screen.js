@@ -69,6 +69,16 @@ $('reset').onclick = () => {
 };
 $('duration').onchange = configure; $('demo').onchange = configure;
 $('host-passcode').addEventListener('input', updateHostControls);
+const settings = $('settings');
+document.addEventListener('click', event => {
+  if (settings.open && !settings.contains(event.target)) settings.open = false;
+});
+document.addEventListener('keydown', event => {
+  if (settings.open && event.key === 'Escape') {
+    settings.open = false;
+    settings.querySelector('summary').focus();
+  }
+});
 function autoCamera() {
   if (!$('auto-camera').checked || !state) return;
   if (state.phase === 'countdown') { cameraCycle = -1; setCamera('start'); }
@@ -89,18 +99,13 @@ function updateHostControls() {
   $('demo').disabled = $('duration').disabled;
 }
 function initTeams(teams) {
-  $('lineup').innerHTML = teams.map(h => `
-    <div class="team-label" style="--team:${h.color}"><b>${h.id + 1}</b>${h.name}</div>`).join('');
   $('ranking').innerHTML = teams.map(h => `
     <div class="ranking-row" id="row-${h.id}" style="--team:${h.color}">
       <b class="rank-number" id="rank-${h.id}"></b>
-      <div class="rank-avatar">${sheepArt(h)}</div>
-      <div class="rank-details">
-        <div class="rank-name">${h.name}</div>
-        <span class="support">${icon('people')}<span id="support-${h.id}">0</span></span>
-        <span class="energy">${icon('bolt')}<span id="energy-${h.id}">0%</span></span>
-      </div>
-      <strong class="rank-distance" id="distance-${h.id}">0.0</strong>
+      <strong class="rank-name">${h.name}</strong>
+      <span class="support">${icon('people')}<span id="support-${h.id}">0</span></span>
+      <span class="rank-distance"><b id="distance-${h.id}">0.0</b> 米</span>
+      <span class="energy">${icon('bolt')}<span id="energy-${h.id}">0%</span></span>
       <div class="rank-bar"><i id="meter-${h.id}"></i></div>
     </div>`).join('');
 }
@@ -110,8 +115,7 @@ function updateRanking() {
   state.ranking.forEach((id, rank) => {
     const h = state.horses[id];
     const row = $(`row-${id}`);
-    row.style.transform = `translateY(${rank * 100}%)`;
-    row.dataset.place = rank + 1;
+    row.style.order = rank;
     $(`rank-${id}`).textContent = rank + 1;
     $(`support-${id}`).textContent = h.supporters;
     $(`energy-${id}`).textContent = `${Math.round(h.energy)}%`;
@@ -146,6 +150,7 @@ function render(next) {
   $('timer-label').textContent = state.phase === 'lobby' ? '比赛时长' : '剩余时间';
   $('countdown').classList.toggle('hidden', state.phase !== 'countdown');
   if (state.phase === 'countdown') {
+    if (previousPhase === 'lobby') settings.open = false;
     const number = Math.ceil(state.countdown);
     if ($('countdown').dataset.number !== String(number)) {
       $('countdown').dataset.number = number;
@@ -155,8 +160,7 @@ function render(next) {
   } else $('countdown').dataset.number = '';
   $('progress-fill').style.width = `${state.elapsed / state.duration * 100}%`;
   const leader = state.horses[state.ranking[0]];
-  $('scene-status').textContent = state.phase === 'racing'
-    ? `${leader.name} 领跑中 · 摇一摇或点击助力` : '';
+  $('scene-status').textContent = state.phase === 'racing' ? `${leader.name}领跑中` : '';
   const round = state.round + Number(state.phase === 'lobby');
   $('round-label').textContent = `第 ${String(round).padStart(2, '0')} 场`;
   updateRanking();
@@ -196,7 +200,7 @@ function render(next) {
 }
 $('viewport').addEventListener('scene-error', event => {
   $('viewport').classList.add('fallback');
-  $('lineup').innerHTML = state.horses.map(h => `<div>${sheepArt(h)}<strong style="color:${h.color}">${h.name}</strong></div>`).join('');
+  $('lineup').innerHTML = state.horses.map(sheepArt).join('');
   $('render-error').textContent = event.detail; $('render-error').classList.remove('hidden');
 });
 function connect() {

@@ -13,8 +13,14 @@
   <header class="player-header">
     <a class="brand" href="/play"><img src="/art/lamb-0.webp" alt="">小羊快跑</a>
     <span id="player-connection" class="connection">连接中</span>
+    <button id="leave-button">离开比赛</button>
   </header>
-  <main class="player-main">
+  <section id="left-panel" class="player-main hidden">
+    <img src="/art/lamb-0.webp" alt="">
+    <h2 id="leave-reason">已离开比赛</h2>
+    <button id="rejoin-button" class="primary">重新加入</button>
+  </section>
+  <main id="player-game" class="player-main">
     <div class="player-hero">
       <h1><img src="/art/gold-title.webp" alt="金羊迎春"></h1>
       <p id="player-subtitle">选一只小羊，摇一摇或点击为它加速</p>
@@ -24,6 +30,10 @@
       <b id="player-phase">战队集结中</b>
       <span><svg><use href="/art/icons.svg#clock"/></svg> <strong id="player-time">60s</strong></span>
     </div>
+    <button id="motion-button" class="motion-button" aria-live="polite">
+      <svg aria-hidden="true"><use href="/art/icons.svg#shake"/></svg>
+      <span><strong id="motion-label">开启摇一摇</strong><small id="motion-note"></small></span>
+    </button>
     <section id="player-result" class="player-result hidden"></section>
     <div id="player-horses" class="player-teams"></div>
     <section id="boost-panel" class="boost-panel panel hidden">
@@ -35,8 +45,6 @@
         <small id="boost-hint">比赛开始后，摇一摇或连续点击这里</small>
       </button>
       <div class="boost-count">本轮已助力 <strong id="my-boosts">0</strong> 次 <span id="my-status"></span></div>
-      <button id="motion-button" class="secondary">开启摇一摇</button>
-      <p id="motion-note" class="motion-note">每秒最多发送 4 次助力</p>
       <button id="change-horse" class="change-team">← 更换战队</button>
     </section>
     <p class="player-foot">时间到，跑得最远的小羊获胜</p>

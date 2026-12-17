@@ -13,6 +13,7 @@ import { Game } from './game.js';
 export const DEFAULT_HOST_PASSCODE = 'saima2026';
 const PLAYER_STATE_EVERY_TICKS = 5;
 const MAX_BUFFERED_BYTES = 8192;
+const MAX_SCREEN_INTERVAL_MS = 250;
 
 export function getPublicUrls({ publicUrl, scheme = 'http', port } = {}) {
   const base = (publicUrl || `${scheme}://localhost:${port}`).replace(/\/$/, '');
@@ -54,6 +55,8 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, loa
   const server = tls ? createSecureServer(tls, app) : createServer(app);
   const game = new Game();
   const sockets = new Map();
+  let screenDelayed = false;
+  const publicOrigin = publicUrl && new URL(publicUrl).origin;
   const root = path.dirname(fileURLToPath(import.meta.url));
   const expectedPasscode = Buffer.from(hostPasscode);
   const expectedLoadTestToken = loadTestToken === undefined ? null : Buffer.from(loadTestToken);
@@ -79,11 +82,13 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, loa
   const wss = new WebSocketServer({ server, maxPayload: 2048 });
   wss.on('connection', (ws, req) => {
     // Accept native clients without Origin for operational tests; browser requests must be same-origin.
-    if (req.headers.origin && req.headers.origin !== `${tls ? 'https' : 'http'}://${req.headers.host}`) {
+    const { origin, host } = req.headers;
+    // A proxy can terminate TLS for the configured public HTTPS address.
+    const fromProxy = origin === publicOrigin && origin === `https://${host}`;
+    if (origin && !fromProxy && origin !== `${tls ? 'https' : 'http'}://${host}`) {
       ws.close(1008, 'Origin not allowed');
       return;
     }
-    if (wss.clients.size > 550) { ws.close(1013, '房间连接数已满'); return; }
     const token = req.headers['x-derby-load-test-token'];
     if (token !== undefined && (!expectedLoadTestToken || !matchesSecret(token, expectedLoadTestToken))) {
       ws.close(1008, '未启用压测或令牌无效');
@@ -96,9 +101,15 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, loa
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     const send = data => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data)); };
+    function disconnect(leave = false) {
+      if (!playerId || sockets.get(playerId) !== ws) return;
+      game.disconnect(playerId, { leave });
+      sockets.delete(playerId);
+    }
     if (token !== undefined) send({ type: 'load-test-ready' });
     send({ type: 'state', state: game.snapshot() });
     ws.on('message', raw => {
+      if (ws.readyState !== WebSocket.OPEN) return;
       try {
         const now = Date.now();
         if (now - windowStart >= 1000) { messages = 0; windowStart = now; }
@@ -109,12 +120,21 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, loa
           if (playerId) throw new Error('已经加入房间');
           if (typeof message.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(message.id)) throw new Error('无效的玩家编号');
           const old = sockets.get(message.id);
+          // Only defer new players when the host's 100 ms updates fall behind.
+          // Screens and existing sessions can still reconnect and control the race.
+          if (screenDelayed && !old && !game.disconnected.has(message.id)) {
+            ws.close(1013, '赛场繁忙，请稍后重试');
+            return;
+          }
           if (old && old !== ws) old.close(1000, '已在其他页面连接');
           const player = game.connect(message.id);
           playerId = message.id;
           ws.isPlayer = true;
           sockets.set(playerId, ws);
           send({ type: 'joined', horse: player.horse });
+        } else if (message.type === 'leave') {
+          disconnect(true);
+          ws.close(1000, '已离开比赛');
         } else if (message.type === 'select') {
           game.select(playerId, message.horse);
           send({ type: 'selected', horse: message.horse });
@@ -130,12 +150,7 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, loa
         } else throw new Error('未知消息类型');
       } catch (error) { send({ type: 'error', message: error.message }); }
     });
-    ws.on('close', () => {
-      if (playerId && sockets.get(playerId) === ws) {
-        game.disconnect(playerId);
-        sockets.delete(playerId);
-      }
-    });
+    ws.on('close', () => disconnect());
     ws.on('error', error => console.error('WebSocket connection error:', error.message));
   });
   function broadcast(sendPlayers = false) {
@@ -148,8 +163,8 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, loa
     }
     if (sendPlayers) {
       const playerMessage = JSON.stringify({ type: 'player-state', state: compactPlayerState(snapshot) });
-      for (const ws of wss.clients) {
-        if (ws.isPlayer && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < MAX_BUFFERED_BYTES) {
+      for (const ws of sockets.values()) {
+        if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < MAX_BUFFERED_BYTES) {
           ws.send(playerMessage);
         }
       }
@@ -159,6 +174,7 @@ export function createApp({ publicUrl, hostPasscode = DEFAULT_HOST_PASSCODE, loa
   let broadcastTick = 0;
   const timer = setInterval(() => {
     const now = performance.now();
+    screenDelayed = now - last > MAX_SCREEN_INTERVAL_MS;
     game.tick((now - last) / 1000);
     last = now;
     broadcast(++broadcastTick % PLAYER_STATE_EVERY_TICKS === 0);
