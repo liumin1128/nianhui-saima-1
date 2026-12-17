@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 135">
+  <defs>
+    <radialGradient id="lamp" cy=".56" r=".54"><stop stop-color="#ffbb47"/><stop offset=".5" stop-color="#f93b1d"/><stop offset="1" stop-color="#990c23"/></radialGradient>
+    <linearGradient id="gold"><stop stop-color="#bf5f29"/><stop offset=".45" stop-color="#ffe28e"/><stop offset="1" stop-color="#cf6a19"/></linearGradient>
+  </defs>
+  <path d="M34 0v98" stroke="#eba556" stroke-width="2"/>
+  <path d="M29 97h10l2 33-5-4-2 9-2-9-5 4Z" fill="#e3311c"/>
+  <circle cx="34" cy="93" r="5" fill="url(#gold)"/>
+  <rect x="20" y="24" width="28" height="58" fill="url(#gold)" rx="3"/>
+  <ellipse cx="34" cy="53" rx="33" ry="25" fill="url(#lamp)" stroke="#e88939"/>
+  <g fill="none" stroke="#ffcd5a" opacity=".8"><ellipse cx="34" cy="53" rx="23" ry="25"/><ellipse cx="34" cy="53" rx="10" ry="25"/><path d="M10 36q24-6 48 0M10 70q24 6 48 0"/></g>
+</svg>

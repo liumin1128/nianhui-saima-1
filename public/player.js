@@ -1,4 +1,4 @@
-import { horseArt } from './horse-art.js';
+import { sheepArt } from './sheep-art.js';
 const $ = id => document.getElementById(id);
 let socket, state, selected = null, count = 0, lastBoost = 0, retry, motionEnabled = false, lastAcceleration, lastMotion = 0, toastTimer, previousRound, initialized = false, choosing = true;
 let playerId;
@@ -50,7 +50,7 @@ $('motion-button').onclick = async () => {
   if (motionEnabled) return;
   if (!isSecureContext) {
     $('motion-note').textContent = '当前为 HTTP 局域网：浏览器限制摇动传感器，请点击助力。摇一摇需要手机信任的 HTTPS。';
-    toast('此地址不支持传感器，请点击绿色按钮助力'); return;
+    toast('此地址不支持传感器，请点击加速按钮助力'); return;
   }
   if (typeof DeviceMotionEvent === 'undefined') { toast('这台设备不支持摇动传感器，请点击助力'); return; }
   try {
@@ -60,7 +60,7 @@ $('motion-button').onclick = async () => {
     }
     window.addEventListener('devicemotion', onMotion);
     motionEnabled = true; $('motion-button').textContent = '✓ 摇一摇已开启';
-    $('motion-note').textContent = '握稳手机，轻轻来回摇动；也可以点击助力。';
+    $('motion-note').textContent = '握稳手机，轻轻来回摇动，也可以点击助力。';
     setTimeout(() => {
       if (!lastMotion && state?.phase === 'racing') $('motion-note').textContent = '暂未收到传感器数据，请检查浏览器权限或点击助力。';
     }, 5000);
@@ -89,7 +89,7 @@ function mergePlayerState(next) {
 function render() {
   if (!state) return;
   if (previousRound !== state.round || state.phase === 'lobby') {
-    count = 0; $('my-boosts').textContent = '0'; previousRound = state.round;
+    count = 0; $('my-boosts').textContent = '0'; $('my-status').textContent = ''; previousRound = state.round;
   }
   $('player-online').textContent = state.online;
   $('player-time').textContent = `${Math.ceil(state.remaining)}s`;
@@ -98,30 +98,43 @@ function render() {
   const showChoices = selected === null || (choosing && canChoose);
   $('player-horses').classList.toggle('hidden', !showChoices);
   $('boost-panel').classList.toggle('hidden', showChoices);
-  let subtitle = '每一次摇动，都是战队向前的力量。';
-  if (selected === null && !canChoose) subtitle = '本轮已经开始，请围观比赛；下一轮即可选马参赛。';
-  else if (showChoices) subtitle = '选择一匹赛马，摇动手机或点击按钮，为它全力加速。';
+  let subtitle = '为你的小羊加油';
+  if (selected === null && !canChoose) subtitle = '本轮已开始，下一轮可以选小羊参赛';
+  else if (showChoices) subtitle = '选一只小羊，摇一摇或点击为它加速';
   $('player-subtitle').textContent = subtitle;
+  document.body.classList.toggle('has-team', !showChoices);
   if (!initialized) {
-    $('player-horses').innerHTML = state.horses.map(h => `<button class="pick-horse" data-id="${h.id}" style="--horse:${h.color}"><span class="pick-number">TEAM 0${h.id + 1}</span>${horseArt(h, 'pick')}<strong>${h.name}</strong><small>${h.title}</small><div class="pick-support"><span><span id="pick-support-${h.id}">0</span> 人已加入</span><b>选它 ↗</b></div></button>`).join('');
-    document.querySelectorAll('.pick-horse').forEach(button => {
+    $('player-horses').innerHTML = state.horses.map(h => `
+      <button class="pick-team" data-id="${h.id}" style="--team:${h.color}">
+        <span class="pick-number">0${h.id + 1}</span>
+        ${sheepArt(h)}
+        <strong>${h.name}</strong><small>${h.title}</small>
+        <span class="pick-support"><span><span id="pick-support-${h.id}">0</span> 人加入</span><b>选它 ›</b></span>
+      </button>`).join('');
+    document.querySelectorAll('.pick-team').forEach(button => {
       button.onclick = () => send({ type: 'select', horse: Number(button.dataset.id) });
     });
     initialized = true;
   }
   state.horses.forEach(h => {
     $(`pick-support-${h.id}`).textContent = h.supporters;
-    const button = document.querySelector(`.pick-horse[data-id="${h.id}"]`);
+    const button = document.querySelector(`.pick-team[data-id="${h.id}"]`);
     button.disabled = !canChoose || socket?.readyState !== WebSocket.OPEN;
     button.classList.toggle('selected', selected === h.id);
   });
   if (selected !== null) {
     const horse = state.horses[selected];
     if ($('selected-horse').dataset.id !== String(selected)) {
-      $('selected-horse').innerHTML = horseArt(horse, 'selected'); $('selected-horse').dataset.id = selected;
+      $('selected-horse').innerHTML = sheepArt(horse); $('selected-horse').dataset.id = selected;
     }
+    $('boost-panel').style.setProperty('--team', horse.color);
     $('team-name').textContent = horse.name;
-    $('team-place').textContent = `第 ${state.ranking.indexOf(selected) + 1} 名 · ${horse.distance.toFixed(1)}m`;
+    $('boost-hint').textContent = {
+      lobby:'比赛开始后，摇一摇或连续点击这里', countdown:'准备好为小羊助力', racing:'摇一摇或连续点击这里', finished:'等待主持人开启下一场'
+    }[state.phase];
+    $('team-place').textContent = state.phase === 'lobby' || state.phase === 'countdown'
+      ? `${horse.supporters} 人已加入`
+      : `第 ${state.ranking.indexOf(selected) + 1} 名 · ${horse.distance.toFixed(1)} 米`;
     $('team-energy').style.width = `${horse.energy}%`;
     $('boost-button').disabled = state.phase !== 'racing' || socket?.readyState !== WebSocket.OPEN;
     $('boost-label').textContent = { lobby: '等待发令', countdown: `准备！${Math.ceil(state.countdown)}`, racing: '为它加速！', finished: '感谢每一份助力' }[state.phase];
@@ -130,13 +143,13 @@ function render() {
   $('player-result').classList.toggle('hidden', state.phase !== 'finished');
   if (state.phase === 'finished') {
     const winner = state.horses[state.ranking[0]];
-    $('player-result').innerHTML = `<div class="eyebrow">${state.demo ? 'DEMO RESULT' : 'THE WINNER'}</div><h2>♛ ${winner.name} 夺冠！</h2><p>冲刺距离 ${winner.distance.toFixed(2)} 米${selected !== null ? `<br>你的战队获得第 ${state.ranking.indexOf(selected) + 1} 名，感谢你的全力以赴！` : ''}</p>`;
+    $('player-result').innerHTML = `<h2><svg><use href="/art/icons.svg#trophy"/></svg>${state.demo ? '演示 · ' : ''}${winner.name}夺冠</h2><p>冲刺距离 ${winner.distance.toFixed(2)} 米${selected !== null ? `<br>你的战队获得第 ${state.ranking.indexOf(selected) + 1} 名，感谢你的全力以赴！` : ''}</p>`;
   }
 }
 function connect() {
   socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
   socket.onopen = () => {
-    $('player-connection').textContent = '● 已连接'; $('player-connection').classList.remove('offline');
+    $('player-connection').textContent = '已连接'; $('player-connection').classList.remove('offline');
     send({ type: 'join', id: playerId });
   };
   socket.onmessage = event => {
@@ -152,7 +165,7 @@ function connect() {
     } else if (message.type === 'error') toast(message.message);
   };
   socket.onclose = event => {
-    $('player-connection').textContent = '● 已断开'; $('player-connection').classList.add('offline');
+    $('player-connection').textContent = '已断开'; $('player-connection').classList.add('offline');
     render();
     if (event.code === 1000 || event.code === 1008 || event.code === 1013) {
       toast(event.reason || '连接已关闭，请刷新后重试'); return;

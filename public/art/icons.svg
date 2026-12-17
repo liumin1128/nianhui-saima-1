@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="volume" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2v6h3.5l5.5 5zM15 8q4 4 0 8M18 5q7 7 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2v6h3.5l5.5 5zM16 9l6 6m0-6-6 6"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M8 4v5H3m13-5v5h5m0 6h-5v5M3 15h5v5"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 4q6 3 0 8m2 2q4 1 4 6"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-4v12l-6-4"/></symbol>
+  <symbol id="wide" viewBox="0 0 24 24"><path d="M2 5q10 3 20 0v14q-10-3-20 0zM2 16l5-6 5 5 4-3 6 5"/></symbol>
+  <symbol id="leader" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  <symbol id="side" viewBox="0 0 24 24"><path d="M5 6h16M2 11h12m-9 5h5m5 2 6-6-3 8-3-2z"/></symbol>
+  <symbol id="start" viewBox="0 0 24 24"><path d="M5 21V4q4-2 8 0t7 0v10q-4 2-7 0t-8 0"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-5 1h10"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 1 1 10 0v2m-5 5v2"/><rect x="4" y="10" width="16" height="11" rx="3"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 5v6h6m-6-1a9 9 0 1 1 2 8"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+  <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z" fill="currentColor"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M11 5H4v15h15v-7m-9 1L21 3m-7 0h7v7"/></symbol>
+</svg>

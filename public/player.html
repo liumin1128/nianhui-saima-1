@@ -1,5 +1,47 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#10121d"><title>助力模式 · 霓虹赛马夜</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/player.css"></head>
-<body class="player-body"><header class="player-header"><a class="brand" href="/play"><span class="brand-icon">♞</span><span>NEON DERBY<small>助力模式 · 为你的战队加速</small></span></a><span id="player-connection" class="connection">连接中</span></header>
-<main class="player-main"><div class="eyebrow">ASSIST MODE</div><h1>进入助力模式</h1><p class="player-subtitle" id="player-subtitle">选择一匹赛马，摇动手机或点击按钮，为它全力加速。</p><div class="player-stats"><span>在线 <strong id="player-online">0</strong></span><span id="player-phase">等待集结</span><strong id="player-time">60s</strong></div><div id="player-horses" class="player-horses"></div><section id="boost-panel" class="boost-panel hidden"><div id="selected-horse" class="selected-horse"></div><div class="boost-heading"><span id="team-name"></span><span id="team-place"></span></div><div class="energy-meter"><i id="team-energy"></i></div><button id="boost-button" class="boost-button" disabled><span>⚡</span><strong id="boost-label">等待发令</strong><small>摇动手机或连续点击这里</small></button><button id="motion-button" class="secondary">开启摇一摇</button><p id="motion-note" class="motion-note">点击助力始终可用，每秒最多发送 4 次助力。</p><div class="boost-count">本机本轮已助力 <strong id="my-boosts">0</strong> 次 <span id="my-status"></span></div><button id="change-horse" class="change-horse">← 更换战队</button></section><section id="player-result" class="player-result hidden"></section><p class="player-foot">同一份热爱 · 同一个赛场<br>倒计时结束时，距离最远的赛马获胜。</p></main><div id="toast" class="toast hidden" role="status"></div><script type="module" src="/player.js"></script></body></html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101226">
+  <title>小羊快跑 · 进入助力模式</title>
+  <link rel="icon" href="/art/lamb-0.webp">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/player.css">
+</head>
+<body class="player-body">
+  <header class="player-header">
+    <a class="brand" href="/play"><img src="/art/lamb-0.webp" alt="">小羊快跑</a>
+    <span id="player-connection" class="connection">连接中</span>
+  </header>
+  <main class="player-main">
+    <div class="player-hero">
+      <h1><img src="/art/gold-title.webp" alt="金羊迎春"></h1>
+      <p id="player-subtitle">选一只小羊，摇一摇或点击为它加速</p>
+    </div>
+    <div class="player-stats">
+      <span><svg><use href="/art/icons.svg#people"/></svg> <strong id="player-online">0</strong> 人在线</span>
+      <b id="player-phase">战队集结中</b>
+      <span><svg><use href="/art/icons.svg#clock"/></svg> <strong id="player-time">60s</strong></span>
+    </div>
+    <section id="player-result" class="player-result hidden"></section>
+    <div id="player-horses" class="player-teams"></div>
+    <section id="boost-panel" class="boost-panel panel hidden">
+      <div id="selected-horse" class="selected-team"></div>
+      <div class="boost-heading"><span id="team-name"></span><span id="team-place"></span></div>
+      <div class="energy-meter"><i id="team-energy"></i></div>
+      <button id="boost-button" class="boost-button" disabled>
+        <strong><svg><use href="/art/icons.svg#bolt"/></svg> <span id="boost-label">等待发令</span></strong>
+        <small id="boost-hint">比赛开始后，摇一摇或连续点击这里</small>
+      </button>
+      <div class="boost-count">本轮已助力 <strong id="my-boosts">0</strong> 次 <span id="my-status"></span></div>
+      <button id="motion-button" class="secondary">开启摇一摇</button>
+      <p id="motion-note" class="motion-note">每秒最多发送 4 次助力</p>
+      <button id="change-horse" class="change-team">← 更换战队</button>
+    </section>
+    <p class="player-foot">时间到，跑得最远的小羊获胜</p>
+  </main>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script type="module" src="/player.js"></script>
+</body>
+</html>

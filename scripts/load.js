@@ -159,10 +159,10 @@ async function run({ url, origin, token, passcode, count, seconds, rounds }) {
         players.push(player);
       }
       try {
-        await waitFor(() => batch.every(player => player.selected), `第 ${start + 1}–${start + batch.length} 名玩家入场或选马超时`, ENTRY_TIMEOUT);
+        await waitFor(() => batch.every(player => player.selected), `第 ${start + 1}–${start + batch.length} 名玩家入场或选队超时`, ENTRY_TIMEOUT);
       } catch (error) {
         const pending = batch.filter(player => !player.selected).map(player =>
-          `玩家 ${player.index + 1}（${player.joining ? '已加入，等待选马确认' : '等待入场状态'}）`).join('、');
+          `玩家 ${player.index + 1}（${player.joining ? '已加入，等待选队确认' : '等待入场状态'}）`).join('、');
         throw new Error(`${error.message}；未完成：${pending}`);
       }
       if (start + batch.length < count) await delay(100, undefined, { signal });

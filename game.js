@@ -1,10 +1,11 @@
+// Keep the existing horse/horses keys on the wire for connected clients and reports.
 export const HORSES = [
-  { id: 0, name: '烈焰橘', title: '热情的冲锋手', color: '#ff8b45', accent: '#ffe1ac', type: 'flame' },
-  { id: 1, name: '薄荷闪电', title: '风一样的少年', color: '#59e5c4', accent: '#dbfff2', type: 'bolt' },
-  { id: 2, name: '星际独角', title: '来自银河的幸运', color: '#ad8aff', accent: '#f4ddff', type: 'unicorn' },
-  { id: 3, name: '樱桃甜心', title: '可爱也是超能力', color: '#ff78ad', accent: '#ffe0ee', type: 'bow' },
-  { id: 4, name: '黄金队长', title: '天生的冠军气场', color: '#ffd15b', accent: '#fff5cb', type: 'crown' },
-  { id: 5, name: '蓝莓宇航员', title: '向着终点起飞', color: '#65b3ff', accent: '#def2ff', type: 'space' }
+  { id: 0, name: '赤焰羊', title: '红绸迎风，开门见喜', color: '#ff6651', accent: '#fff0d9', type: 'knot' },
+  { id: 1, name: '青团羊', title: '竹报平安，节节高升', color: '#42e2b2', accent: '#d9fff0', type: 'bamboo' },
+  { id: 2, name: '星愿羊', title: '星光引路，心愿成真', color: '#bd92ff', accent: '#f3e4ff', type: 'star' },
+  { id: 3, name: '桃桃羊', title: '桃花朵朵，好运连连', color: '#ff87bc', accent: '#ffe3ed', type: 'blossom' },
+  { id: 4, name: '元宝羊', title: '金玉满堂，财气滚滚', color: '#ffcb4b', accent: '#fff1bf', type: 'ingot' },
+  { id: 5, name: '飞云羊', title: '脚踏祥云，扶摇直上', color: '#62c6ff', accent: '#dbf4ff', type: 'cloud' }
 ];
 
 export class Game {
@@ -42,7 +43,7 @@ export class Game {
 
   select(id, horse) {
     if (!['lobby', 'finished'].includes(this.phase)) throw new Error('本轮已开始，下轮可以更换战队');
-    if (!Number.isInteger(horse) || !this.horses[horse]) throw new Error('请选择有效赛马');
+    if (!Number.isInteger(horse) || !this.horses[horse]) throw new Error('请选择一只小羊');
     const player = this.players.get(id);
     if (!player) throw new Error('连接已失效，请重新连接');
     player.horse = horse;

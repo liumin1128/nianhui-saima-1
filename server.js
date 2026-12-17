@@ -194,7 +194,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const instance = createApp({ publicUrl, tls, hostPasscode, loadTestToken: process.env.DERBY_LOAD_TEST_TOKEN });
   instance.server.listen(port, '0.0.0.0', () => {
     const { appUrl, assistUrl } = getPublicUrls({ publicUrl, scheme, port });
-    console.log(`\nNEON DERBY · 霓虹赛马夜\n主持人模式入口: ${appUrl}\n助力模式入口（二维码）: ${assistUrl}\n`);
+    console.log(`\n小羊快跑 · 金羊迎春\n主持人模式入口: ${appUrl}\n助力模式入口（二维码）: ${assistUrl}\n`);
     if (!tls) console.log('HTTP 模式：手机点击助力可用；摇动传感器通常需要可信 HTTPS。');
   });
   instance.server.on('error', error => { console.error('无法启动服务器:', error.message); process.exitCode = 1; instance.close(); });
